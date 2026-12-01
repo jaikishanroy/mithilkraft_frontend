@@ -1,41 +1,54 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { collectionItems, stats, testimonials } from '../data/products';
 import http from '../utils/http';
 
+const makeTextileFallback = (paper, fabric, accent) => {
+  const image = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000">
+      <defs>
+        <linearGradient id="paper" x2="1" y2="1">
+          <stop stop-color="${paper}"/>
+          <stop offset="1" stop-color="#e6d8c5"/>
+        </linearGradient>
+        <linearGradient id="silk" x1="0" y1="0" x2="1" y2="1">
+          <stop stop-color="${fabric}"/>
+          <stop offset=".55" stop-color="${accent}"/>
+          <stop offset="1" stop-color="${fabric}"/>
+        </linearGradient>
+        <pattern id="motif" width="76" height="76" patternUnits="userSpaceOnUse">
+          <path d="M38 8 48 38 38 68 28 38Z" fill="none" stroke="${accent}" stroke-width="2"/>
+          <circle cx="38" cy="38" r="4" fill="${accent}"/>
+        </pattern>
+      </defs>
+      <rect width="1600" height="1000" fill="url(#paper)"/>
+      <path d="M850-70c270 170 390 260 750 255v885H850c175-270 230-510 0-750Z" fill="url(#silk)"/>
+      <path d="M850-70c270 170 390 260 750 255v885H850c175-270 230-510 0-750Z" fill="url(#motif)" opacity=".42"/>
+      <path d="M835-40c255 180 400 305 765 295M835 320c220 180 315 370 95 730" fill="none" stroke="${accent}" stroke-width="8" opacity=".8"/>
+      <path d="M1110 0c-60 210-40 490 40 720m165-670c-30 230 15 470 110 670" fill="none" stroke="${accent}" stroke-width="3" opacity=".42"/>
+    </svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(image)}`;
+};
+
 const defaultHeroSlides = [
   {
-    title: 'Serpentine Collection',
-    price: 'From $2,400',
-    image: `${process.env.PUBLIC_URL}/images/maison-hero-01.jpg`,
+    title: 'Sarees for Every Celebration',
+    price: 'Tradition, woven into every thread',
+    image: makeTextileFallback('#f3e7d4', '#792f3e', '#d2a65c'),
   },
   {
-    title: 'Aurora Pendant',
-    price: 'From $4,850',
-    image: `${process.env.PUBLIC_URL}/images/maison-hero-02.jpg`,
+    title: 'The Art of Timeless Craft',
+    price: 'Thoughtfully handcrafted, beautifully yours',
+    image: makeTextileFallback('#efe3ce', '#245148', '#c6934d'),
   },
   {
-    title: 'Heritage Rings',
-    price: 'From $3,200',
-    image: `${process.env.PUBLIC_URL}/images/maison-hero-03.jpg`,
+    title: 'Carry a Story of Mithila',
+    price: 'Distinctive details, made by hand',
+    image: makeTextileFallback('#f1e4d7', '#a94e37', '#5b3b58'),
   },
 ];
-
-const defaultNewArrival = {
-  title: 'Aurora Pendant',
-  badge: 'New Arrival',
-  description:
-    'Inspired by the ethereal dance of northern lights, the Aurora Pendant captures the fluid movement of light through hand-hammered 22-karat gold. Each surface catches and reflects light differently, creating a mesmerizing display of golden hues.',
-  image: `${process.env.PUBLIC_URL}/images/maison-hero-02.jpg`,
-  price: '$4,850',
-  material: '22K Yellow Gold',
-  weight: '18.5 grams',
-  chainLength: '18 inches (adjustable)',
-  colors: ['Gold', 'Rose Gold', 'Silver'],
-  sizes: ['Small', 'Medium', 'Large'],
-  quantity: 1,
-};
 
 const parseListValue = (value) => {
   if (!value) return [];
@@ -46,9 +59,68 @@ const parseListValue = (value) => {
     .filter(Boolean);
 };
 
+const featuredDetailLabels = {
+  category: 'Category',
+  type: 'Category',
+  product_type: 'Category',
+  fabric: 'Fabric',
+  material: 'Material',
+  color: 'Color',
+  colors: 'Color',
+  color_options: 'Color',
+  work: 'Work',
+  embellishment: 'Work',
+  craft: 'Craft',
+  technique: 'Craft',
+  print: 'Print',
+  occasion: 'Occasion',
+  sizes: 'Sizes',
+  size_options: 'Sizes',
+};
+
+const getFeaturedDetails = (product) => {
+  const entries = [
+    ...Object.entries(product.attributes || {}),
+    ['category', product.category],
+    ['type', product.type],
+    ['product_type', product.productType],
+    ['fabric', product.fabric],
+    ['material', product.material],
+    ['color', product.color],
+    ['colors', product.colors],
+    ['color_options', product.colorOptions],
+    ['work', product.work],
+    ['embellishment', product.embellishment],
+    ['craft', product.craft],
+    ['technique', product.technique],
+    ['print', product.print],
+    ['occasion', product.occasion],
+    ['sizes', product.sizes],
+    ['size_options', product.sizeOptions],
+    ...(product.details || []).map(({ label, value }) => [label, value]),
+  ];
+  const seenLabels = new Set();
+
+  return entries.reduce((details, [key, value]) => {
+    const normalizedKey = String(key || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, '_');
+    const label = featuredDetailLabels[normalizedKey];
+    const displayValue = parseListValue(value).join(', ');
+
+    if (label && displayValue && !seenLabels.has(label)) {
+      details.push({ label, value: displayValue });
+      seenLabels.add(label);
+    }
+
+    return details;
+  }, []);
+};
+
 export default function HomePage() {
   const [heroSlides, setHeroSlides] = useState(defaultHeroSlides);
-  const [newArrival, setNewArrival] = useState(defaultNewArrival);
+  const [newArrival, setNewArrival] = useState(null);
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
@@ -56,20 +128,25 @@ export default function HomePage() {
 
     const loadSlides = async () => {
       try {
-        const response = await http.get('/slider_images?block=1');
+        const response = await http.get('/slider_images');
         const slides = Array.isArray(response) ? response : response?.items || [];
 
         if (!slides.length) {
           return;
         }
 
-        const mappedSlides = slides.map((slide, index) => ({
-          title: slide.title || defaultHeroSlides[index % defaultHeroSlides.length].title,
-          price: slide.price || defaultHeroSlides[index % defaultHeroSlides.length].price,
-          image: slide.image || slide.hover_image || defaultHeroSlides[index % defaultHeroSlides.length].image,
-        }));
+        const mappedSlides = slides
+          .filter((slide) => slide.status !== false && slide.title && (slide.image || slide.hover_image))
+          .map((slide) => ({
+            id: slide.id,
+            title: slide.title,
+            description: slide.description || '',
+            subtitle: slide.subtitle || '',
+            image: slide.image,
+            url: slide.url,
+          }));
 
-        if (isMounted) {
+        if (isMounted && mappedSlides.length) {
           setHeroSlides(mappedSlides);
           setCurrentSlide(0);
         }
@@ -82,29 +159,58 @@ export default function HomePage() {
 
     const loadNewArrival = async () => {
       try {
-        const response = await http.get('/new_arrival_feature');
-        const payload = response && !Array.isArray(response) ? response : null;
+        const response = await http.get('/new_arrivals');
+        const arrivals = Array.isArray(response) ? response : response?.items;
+        const hasProductImage = (item) => item?.image || item?.image_url;
+        const payload = Array.isArray(arrivals)
+          ? arrivals.find((item) => (item?.title || item?.name) && hasProductImage(item))
+          : response;
 
-        if (!payload || !isMounted) {
+        if (!isMounted) {
+          return;
+        }
+
+        if (!payload) {
+          setNewArrival(null);
+          return;
+        }
+
+        const title = payload.title || payload.name;
+        const image = payload.image || payload.image_url;
+        if (!title || !image) {
+          setNewArrival(null);
           return;
         }
 
         setNewArrival({
-          title: payload.title || defaultNewArrival.title,
-          badge: payload.badge || defaultNewArrival.badge,
-          description: payload.description || defaultNewArrival.description,
-          image: payload.image || defaultNewArrival.image,
-          price: payload.price || defaultNewArrival.price,
-          material: payload.material || defaultNewArrival.material,
-          weight: payload.weight || defaultNewArrival.weight,
-          chainLength: payload.chain_length || defaultNewArrival.chainLength,
-          colors: parseListValue(payload.color_options || payload.colors),
-          sizes: parseListValue(payload.size_options || payload.sizes),
-          quantity: Number(payload.quantity) || 1,
+          title,
+          badge: payload.badge,
+          description: payload.description,
+          image,
+          price: payload.price,
+          category: payload.category,
+          type: payload.type,
+          productType: payload.product_type,
+          fabric: payload.fabric,
+          material: payload.material,
+          color: payload.color,
+          colors: payload.colors,
+          colorOptions: payload.color_options,
+          work: payload.work,
+          embellishment: payload.embellishment,
+          craft: payload.craft,
+          technique: payload.technique,
+          print: payload.print || payload.print_details,
+          occasion: payload.occasion,
+          sizes: payload.sizes,
+          sizeOptions: payload.size_options,
+          attributes: payload.attributes,
+          details: Array.isArray(payload.details) ? payload.details : [],
+          quantity: payload.quantity == null || payload.quantity === '' ? null : Number(payload.quantity),
         });
       } catch (error) {
         if (isMounted) {
-          setNewArrival(defaultNewArrival);
+          setNewArrival(null);
         }
       }
     };
@@ -161,81 +267,93 @@ export default function HomePage() {
     event.target.reset();
   };
 
+  const featuredDetails = newArrival ? getFeaturedDetails(newArrival) : [];
+
   return (
     <div className="App-shell" id="top">
       <Header />
 
       <main>
-        <section className="hero">
+        <section
+          className="hero"
+          aria-label="Featured collections"
+          aria-roledescription="carousel"
+        >
           <div className="hero-image">
             {heroSlides.map((slide, index) => (
               <div
-                key={slide.title}
+                key={slide.id ?? `${slide.title}-${index}`}
                 className={`hero-slide ${index === currentSlide ? 'active' : ''}`}
                 data-title={slide.title}
-                data-price={slide.price}
+                data-description={slide.price}
+                aria-hidden={index !== currentSlide}
               >
                 <img src={slide.image} alt={slide.title} />
+                <div className="hero-copy">
+                  <p className="hero-tagline">Aartimithila Kraft · Rooted in heritage</p>
+                  <h1 className="hero-title">{slide.title}</h1>
+                  {slide.description && <p className="hero-description">{slide.description}</p>}
+                  {/^https?:\/\//i.test(slide.url || '') ? (
+                    <a href={slide.url} className="hero-cta">
+                      Explore the collection <span aria-hidden="true">→</span>
+                    </a>
+                  ) : (
+                    <Link to={slide.url && slide.url.startsWith('/') ? slide.url : '/collections'} className="hero-cta">
+                      Explore the collection <span aria-hidden="true">→</span>
+                    </Link>
+                  )}
+                </div>
               </div>
             ))}
-
           </div>
         </section>
 
-        <section className="featured-piece">
-          <div className="container">
-            <div className="featured-grid">
-              <div className="featured-image-wrapper">
-                <div className="featured-image">
-                  <img src={newArrival.image} alt={newArrival.title} />
+        {newArrival && (
+          <section className="featured-piece" aria-label="Featured collection">
+            <div className="container">
+              <div className="featured-grid">
+                <div className="featured-image-wrapper">
+                  <div className="featured-image">
+                    <img src={newArrival.image} alt={newArrival.title} />
+                  </div>
+                  <div className="featured-badge">{newArrival.badge || 'Featured Collection'}</div>
                 </div>
-                <div className="featured-badge">{newArrival.badge}</div>
-              </div>
 
-              <div className="featured-content">
-                <p className="text-label featured-label">Featured Piece</p>
-                <h2 className="heading-display featured-title">{newArrival.title}</h2>
-                <div
-                  className="text-body featured-description"
-                  dangerouslySetInnerHTML={{ __html: newArrival.description }}
-                />
-                <div className="featured-details">
-                  <div className="detail-row">
-                    <span className="detail-label">Material</span>
-                    <span className="detail-value">{newArrival.material}</span>
-                  </div>
-                  <div className="detail-row">
-                    <span className="detail-label">Weight</span>
-                    <span className="detail-value">{newArrival.weight}</span>
-                  </div>
-                  <div className="detail-row">
-                    <span className="detail-label">Chain Length</span>
-                    <span className="detail-value">{newArrival.chainLength}</span>
-                  </div>
-                  {newArrival.colors.length > 0 && (
-                    <div className="detail-row">
-                      <span className="detail-label">Color</span>
-                      <span className="detail-value">{newArrival.colors.join(', ')}</span>
+                <div className="featured-content">
+                  <p className="text-label featured-label">Handpicked for you</p>
+                  <h2 className="heading-display featured-title">{newArrival.title}</h2>
+                  {newArrival.description && (
+                    <div
+                      className="text-body featured-description"
+                      dangerouslySetInnerHTML={{ __html: newArrival.description }}
+                    />
+                  )}
+                  {featuredDetails.length > 0 && (
+                    <div className="featured-details">
+                      {featuredDetails.map((detail) => (
+                        <div className="detail-row" key={detail.label}>
+                          <span className="detail-label">{detail.label}</span>
+                          <span className="detail-value">{detail.value}</span>
+                        </div>
+                      ))}
                     </div>
                   )}
-                  {newArrival.sizes.length > 0 && (
-                    <div className="detail-row">
-                      <span className="detail-label">Sizes</span>
-                      <span className="detail-value">{newArrival.sizes.join(', ')}</span>
-                    </div>
+                  {newArrival.price != null && newArrival.price !== '' && (
+                    <p className="featured-price">₹{newArrival.price}</p>
+                  )}
+                  <a href="#contact" className="btn-primary featured-cta">
+                    Ask about this piece <span aria-hidden="true">→</span>
+                  </a>
+                  {Number.isFinite(newArrival.quantity) && newArrival.quantity > 0 && (
+                    <p className="text-body featured-quantity">
+                      Available stock: {newArrival.quantity}
+                    </p>
                   )}
                 </div>
-                <p className="featured-price">{newArrival.price}</p>
-                <a href="#contact" className="btn-primary">
-                  Inquire About This Piece
-                </a>
-                {newArrival.quantity > 0 && (
-                  <p className="text-body featured-quantity">Available stock: {newArrival.quantity}</p>
-                )}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section className="collections" id="collections">
           <div className="container">
