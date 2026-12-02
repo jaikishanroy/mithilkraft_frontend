@@ -67,22 +67,19 @@ export const collectionItems = [
 
 export const testimonials = [
   {
-    name: 'Catherine W.',
-    detail: 'Bridal Collection',
-    text: 'The attention to detail is extraordinary. My wedding set from Maison Dorée isn\'t just jewelry — it\'s a work of art that I\'ll cherish forever.',
-    image: '/images/avatar-01.jpg',
+    name: 'Mamta Singh',
+    detail: 'Madhubani-inspired saree',
+    text: 'The Madhubani-inspired motifs make this saree feel special. I love the rich colors and how beautifully it suits a family celebration.',
   },
   {
-    name: 'Michael T.',
-    detail: 'Custom Design',
-    text: 'Working with the design team to create a custom anniversary gift was seamless. They understood my vision and exceeded expectations.',
-    image: '/images/avatar-02.jpg',
+    name: 'Kavita Jha',
+    detail: 'Mithila-inspired dupatta',
+    text: 'The folk-art design adds such a lovely traditional touch to a simple outfit. It feels expressive while still being easy to style.',
   },
   {
-    name: 'Eleanor M.',
-    detail: 'Heritage Collection',
-    text: 'Three generations of my family have now worn pieces from Maison Dorée. The quality is unmatched and each piece tells our story.',
-    image: '/images/avatar-03.jpg',
+    name: 'Himanshu Kumar',
+    detail: 'Handcrafted accessory',
+    text: "I chose this piece for its distinctive design. It feels like carrying a little reminder of Mithila's vibrant art with me.",
   },
 ];
 
