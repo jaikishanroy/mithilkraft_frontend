@@ -36,14 +36,14 @@ export default function Header() {
       <header className={`site-header ${isScrolled ? 'scrolled' : ''}`} id="header">
         <div className="container">
           <div className="header-inner">
-            <Link to="/" className="brand-logo-link" aria-label="Aartimithila kraft home">
+            <Link to="/" className="brand-logo-link" aria-label="Aartimithila Kraft home">
               <img
                 src="/Images_home/IMG_5640.PNG"
-                alt="Aartimithila kraft logo"
+                alt="Aartimithila Kraft logo"
                 className="brand-logo"
               />
               <span className="brand-text">
-                Aartimithila <span>kraft</span>
+                Aartimithila <span>Kraft</span>
               </span>
             </Link>
 
@@ -61,7 +61,7 @@ export default function Header() {
             <button
               className="menu-toggle"
               id="menuToggle"
-              aria-label="Toggle menu"
+              aria-label={mobileNavOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={mobileNavOpen}
               aria-controls="mobileNav"
               type="button"
@@ -79,10 +79,17 @@ export default function Header() {
         className={`mobile-overlay ${mobileNavOpen ? 'active' : ''}`}
         id="mobileOverlay"
         onClick={closeMobileNav}
+        aria-hidden={!mobileNavOpen}
       ></div>
 
       <nav className={`mobile-nav ${mobileNavOpen ? 'active' : ''}`} id="mobileNav" aria-label="Mobile navigation">
-        <button className="mobile-nav-close" id="mobileNavClose" type="button" onClick={closeMobileNav}>
+        <button
+          className="mobile-nav-close"
+          id="mobileNavClose"
+          type="button"
+          aria-label="Close menu"
+          onClick={closeMobileNav}
+        >
           ×
         </button>
         <ul className="mobile-nav-links">
