@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { collectionItems, stats, testimonials } from '../data/products';
+import { testimonials } from '../data/products';
 import http from '../utils/http';
 
 const makeTextileFallback = (paper, fabric, accent) => {
@@ -122,9 +122,60 @@ export default function HomePage() {
   const [heroSlides, setHeroSlides] = useState(defaultHeroSlides);
   const [newArrival, setNewArrival] = useState(null);
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [homepageCategories, setHomepageCategories] = useState([]);
+  const [homepageCategoriesLoading, setHomepageCategoriesLoading] = useState(true);
+  const [homepageCategoriesError, setHomepageCategoriesError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
+
+    const loadHomepageCategories = async () => {
+      try {
+        const response = await http.get('/all_cat', {
+          params: { show_on_homepage: true },
+        });
+        const categories = Array.isArray(response)
+          ? response
+          : Array.isArray(response?.items)
+            ? response.items
+            : null;
+
+        if (!Array.isArray(categories)) {
+          console.error('Unexpected response while loading homepage categories:', response);
+          throw new Error('Unexpected response while loading homepage categories');
+        }
+
+        if (isMounted) {
+          setHomepageCategories(
+            categories.filter(
+              (category) =>
+                category.status !== false &&
+                category.show_on_homepage === true &&
+                typeof category.name === 'string' &&
+                category.name.trim() &&
+                typeof category.image === 'string' &&
+                category.image.trim()
+            ).map((category) => ({
+              ...category,
+              image: /^https?:\/\//i.test(category.image)
+                ? category.image
+                : response?.base_url
+                  ? new URL(
+                      category.image,
+                      `${response.base_url.replace(/\/+$/, '')}/`
+                    ).toString()
+                  : category.image,
+            }))
+          );
+          setHomepageCategoriesLoading(false);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setHomepageCategoriesError(error.message || 'Could not load homepage categories');
+          setHomepageCategoriesLoading(false);
+        }
+      }
+    };
 
     const loadSlides = async () => {
       try {
@@ -215,6 +266,7 @@ export default function HomePage() {
       }
     };
 
+    loadHomepageCategories();
     loadSlides();
     loadNewArrival();
 
@@ -367,19 +419,27 @@ export default function HomePage() {
               </a>
             </div>
 
-            <div className="collections-grid">
-              {collectionItems.map((item) => (
-                <div className="collection-item" key={item.name}>
-                  <div className="collection-image">
-                    <img src={item.image} alt={item.name} />
-                  </div>
-                  <div className="collection-overlay">
-                    <h3 className="collection-name">{item.name}</h3>
-                    <p className="collection-count">{item.count}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {homepageCategoriesError ? (
+              <p role="alert" className="text-body">{homepageCategoriesError}</p>
+            ) : homepageCategoriesLoading ? (
+              <p className="text-body">Loading collections...</p>
+            ) : homepageCategories.length ? (
+              <div className={`collections-grid homepage-collections-grid homepage-collections-grid--count-${homepageCategories.length}`}>
+                {homepageCategories.map((category) => (
+                  <article className="collection-item" key={category.id}>
+                    <div className="collection-image">
+                      <img src={category.image} alt={category.name} />
+                    </div>
+                    <div className="collection-overlay">
+                      <h3 className="collection-name">{category.name}</h3>
+                      <p className="collection-count">{category.description || 'Explore the collection'}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="text-body">No homepage collections are available yet.</p>
+            )}
           </div>
         </section>
 
@@ -387,27 +447,33 @@ export default function HomePage() {
           <div className="container">
             <div className="story-grid">
               <div className="story-content">
-                <p className="text-label story-label">Our Heritage</p>
-                <h2 className="heading-display story-title">Three Generations of Golden Mastery</h2>
+                <p className="text-label story-label">Mithila's Living Art</p>
+                <h2 className="heading-display story-title">A Story Painted Across Generations</h2>
                 <p className="text-body story-text">
-                  Founded in 1987 by master goldsmith Henri Beaumont, Maison Dorée has remained a family atelier dedicated to the art of fine gold jewelry. What began in a small workshop in the heart of the jewelry district has blossomed into a celebrated house known for impeccable craftsmanship.
+                  Rooted in the Mithila region of Bihar and Nepal, Madhubani painting has long been practiced by local women. Once painted on the walls and floors of homes for festivals and weddings, it became a way to share stories of nature, devotion, and everyday life.
                 </p>
                 <p className="text-body story-text">
-                  Today, our third-generation artisans continue the tradition, blending time-honored techniques with contemporary design sensibilities. Every piece that leaves our workshop carries the weight of this legacy.
+                  Recognized for its intricate lines, vivid patterns, and symbolic motifs, this folk-art tradition continues to evolve. Artists now bring its distinctive visual language to textiles and contemporary creations, keeping Mithila's heritage present in everyday life.
                 </p>
                 <div className="story-signature">
-                  <p className="signature-name">Isabelle Beaumont</p>
-                  <p className="signature-title">Creative Director</p>
+                  <p className="signature-name">The Mithila Region</p>
+                  <p className="signature-title">A living tradition in Indian folk art</p>
                 </div>
               </div>
 
               <div className="story-images">
-                <div className="story-image">
-                  <img src="/images/maison-doree-05.jpg" alt="Goldsmith at work" />
-                </div>
-                <div className="story-image">
-                  <img src="/images/maison-doree-06.jpg" alt="Jewelry crafting detail" />
-                </div>
+                <figure className="story-image">
+                  <img
+                    src={homepageCategories[0]?.image || defaultHeroSlides[0].image}
+                    alt={homepageCategories[0]?.name || 'Madhubani-inspired textile design'}
+                  />
+                </figure>
+                <figure className="story-image">
+                  <img
+                    src={homepageCategories[1]?.image || defaultHeroSlides[1].image}
+                    alt={homepageCategories[1]?.name || 'Traditional Mithila-inspired pattern'}
+                  />
+                </figure>
               </div>
             </div>
           </div>
@@ -417,33 +483,31 @@ export default function HomePage() {
           <div className="container">
             <div className="craft-grid">
               <div className="craft-content">
-                <p className="text-label">The Art of Creation</p>
-                <h2 className="heading-display craft-title">Crafted by Hand, Treasured Forever</h2>
+                <p className="text-label craft-label">Inspired by Mithila</p>
+                <h2 className="heading-display craft-title">The Art Woven Into Every Thread</h2>
                 <p className="text-body craft-text">
-                  Each Maison Dorée piece undergoes a meticulous journey from concept to completion. Our artisans employ traditional goldsmithing techniques passed down through generations, ensuring every curve, texture, and finish meets our exacting standards.
+                  Madhubani art brings the stories, symbols, and vivid patterns of the Mithila region to life. At Aartimithila Kraft, this living folk-art tradition inspires the textiles and handcrafted pieces we bring together.
                 </p>
                 <ul className="craft-list text-body">
-                  <li>Hand-selected materials from ethical sources</li>
-                  <li>Traditional lost-wax casting and hand-forging</li>
-                  <li>Multiple quality inspections at every stage</li>
-                  <li>Personalized finishing and custom sizing</li>
+                  <li>Distinctive motifs rooted in Mithila's artistic heritage</li>
+                  <li>Colorful patterns that celebrate traditional craft</li>
+                  <li>Thoughtfully selected sarees, suits, kurtas, and more</li>
                 </ul>
-                <a href="#contact" className="btn-primary">
-                  Commission a Custom Piece
+                <a href="#collections" className="btn-primary">
+                  Explore our collections
                 </a>
               </div>
 
               <div className="craft-image-wrapper">
                 <div className="craft-image">
-                  <img src="/images/maison-doree-07.jpg" alt="Jewelry craftsmanship workshop" />
+                  <img
+                    src={homepageCategories[0]?.image || defaultHeroSlides[1].image}
+                    alt={homepageCategories[0]?.name || 'Madhubani-inspired textile design'}
+                  />
                 </div>
-                <div className="craft-stats">
-                  {stats.map((stat) => (
-                    <div className="stat-item" key={stat.label}>
-                      <p className="stat-number">{stat.number}</p>
-                      <p className="stat-label">{stat.label}</p>
-                    </div>
-                  ))}
+                <div className="craft-caption">
+                  <span className="craft-caption-label">Madhubani-inspired artistry</span>
+                  <span className="craft-caption-text">Rooted in the Mithila region</span>
                 </div>
               </div>
             </div>
@@ -453,32 +517,27 @@ export default function HomePage() {
         <section className="testimonials">
           <div className="container">
             <div className="testimonials-header">
-              <p className="text-label">Client Stories</p>
-              <h2 className="heading-display testimonials-title">Treasured by Many</h2>
-              <p className="text-body testimonials-subtitle">What our clients say about their Maison Dorée experience</p>
+              <p className="text-label">Customer Reviews</p>
+              <h2 className="heading-display testimonials-title">Stories in Every Stitch</h2>
+              <p className="text-body testimonials-subtitle">
+                Illustrative review copy for Mithila-inspired products. Replace with verified customer feedback before publishing.
+              </p>
             </div>
 
             <div className="testimonials-grid">
-              {testimonials.map((testimonial) => (
-                <div className="testimonial-card" key={testimonial.name}>
-                  <div className="testimonial-stars">
-                    <span>★</span>
-                    <span>★</span>
-                    <span>★</span>
-                    <span>★</span>
-                    <span>★</span>
+              {testimonials.map((review) => (
+                <article className="testimonial-card" key={`${review.name}-${review.detail}`}>
+                  <div className="testimonial-meta">
+                    {/* <span className="testimonial-sample-label">Sample</span> */}
+                    <span className="testimonial-detail">{review.detail}</span>
                   </div>
-                  <p className="testimonial-text">{testimonial.text}</p>
+                  <p className="testimonial-text">{review.text}</p>
                   <div className="testimonial-author">
-                    <div className="testimonial-avatar">
-                      <img src={testimonial.image} alt={testimonial.name} />
-                    </div>
                     <div className="testimonial-info">
-                      <p className="testimonial-name">{testimonial.name}</p>
-                      <p className="testimonial-detail">{testimonial.detail}</p>
+                      <p className="testimonial-name">{review.name}</p>
                     </div>
                   </div>
-                </div>
+                </article>
               ))}
             </div>
           </div>
