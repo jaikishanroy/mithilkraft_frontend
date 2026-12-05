@@ -414,7 +414,7 @@ export default function HomePage() {
                 <h2 className="heading-display section-title">Our Collections</h2>
                 <p className="text-body section-subtitle">Discover pieces crafted for every chapter of your story</p>
               </div>
-              <a href="#collections" className="btn-text">
+              <a href="/collections" className="btn-text">
                 View All Collections
               </a>
             </div>
@@ -426,6 +426,7 @@ export default function HomePage() {
             ) : homepageCategories.length ? (
               <div className={`collections-grid homepage-collections-grid homepage-collections-grid--count-${homepageCategories.length}`}>
                 {homepageCategories.map((category) => (
+                  <a href={`/collections?category=${category.slug}`} className="collection-link" key={category.id}>
                   <article className="collection-item" key={category.id}>
                     <div className="collection-image">
                       <img src={category.image} alt={category.name} />
@@ -435,6 +436,7 @@ export default function HomePage() {
                       <p className="collection-count">{category.description || 'Explore the collection'}</p>
                     </div>
                   </article>
+                  </a>
                 ))}
               </div>
             ) : (

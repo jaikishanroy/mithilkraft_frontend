@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../utils/catalog';
+import './ProductCard.css';
 
 const getProductImage = (product, index = 0) => {
   const images = (product.images || []).filter((image) => image.status !== false);
