@@ -8,6 +8,7 @@ import {
   fetchProducts,
   fetchProductsByCategory,
 } from '../services/productsService';
+import { http } from '../utils/http';
 
 jest.mock('../components/Header', () => () => <header />);
 jest.mock('../components/Footer', () => () => <footer />);
@@ -16,6 +17,11 @@ jest.mock('../services/productsService', () => ({
   fetchProductById: jest.fn(),
   fetchProducts: jest.fn(),
   fetchProductsByCategory: jest.fn(),
+}));
+jest.mock('../utils/http', () => ({
+  http: {
+    post: jest.fn(),
+  },
 }));
 
 const products = Array.from({ length: 13 }, (_, index) => {
@@ -68,6 +74,8 @@ beforeEach(() => {
   });
   fetchProducts.mockResolvedValue(products);
   fetchProductsByCategory.mockResolvedValue(products);
+  http.post.mockClear();
+  http.post.mockResolvedValue({ ok: true });
 });
 
 test('combines category, price, color and size filters and reports active results', async () => {
@@ -128,4 +136,74 @@ test('opens the mobile filter drawer and applies its selections', async () => {
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(await screen.findByText('6 pieces')).toBeInTheDocument();
+});
+
+test('switches product images with thumbnails and previous navigation', async () => {
+  fetchProductById.mockResolvedValue({
+    id: 1,
+    name: 'Product 01',
+    price: 1000,
+    category_name: 'Sarees',
+    status: true,
+    images: [
+      { thumbnail: '/first-thumb.jpg', large: '/first.jpg', original: '/first-original.jpg' },
+      { thumbnail: '/second-thumb.jpg', large: '/second.jpg', original: '/second-original.jpg' },
+    ],
+  });
+  renderPage('/products/1');
+
+  await screen.findByRole('heading', { name: 'Product 01', level: 1 });
+  expect(screen.getByRole('img', { name: 'Product 01, view 1' })).toHaveAttribute('src', '/first.jpg');
+
+  fireEvent.click(screen.getByRole('button', { name: 'View product image 2' }));
+  expect(screen.getByRole('img', { name: 'Product 01, view 2' })).toHaveAttribute('src', '/second.jpg');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Previous product image' }));
+  expect(screen.getByRole('img', { name: 'Product 01, view 1' })).toHaveAttribute('src', '/first.jpg');
+});
+
+test('submits the enquiry with product identity and displays success only after the API resolves', async () => {
+  renderPage('/products/1');
+  await screen.findByRole('heading', { name: 'Product 01', level: 1 });
+  fireEvent.click(screen.getByRole('button', { name: 'ENQUIRE ABOUT THIS PRODUCT' }));
+
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'A customer' } });
+  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'customer@example.com' } });
+  fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '9876543210' } });
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Please share more details.' } });
+  fireEvent.submit(screen.getByRole('button', { name: 'SEND ENQUIRY' }).closest('form'));
+
+  await screen.findByRole('heading', { name: 'Enquiry received' });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).not.toBeDisabled());
+  expect(screen.getByRole('dialog')).toHaveTextContent(/Your enquiry for\s*Product 01\s*has been sent/);
+  expect(http.post).toHaveBeenCalledWith('/contact', expect.objectContaining({
+    name: 'A customer',
+    email: 'customer@example.com',
+    phone: '9876543210',
+    query: expect.stringContaining('Product 01 (ID: 1)'),
+  }));
+});
+
+test('requires valid enquiry contact details before submitting', async () => {
+  renderPage('/products/1');
+  await screen.findByRole('heading', { name: 'Product 01', level: 1 });
+  fireEvent.click(screen.getByRole('button', { name: 'ENQUIRE ABOUT THIS PRODUCT' }));
+  const form = screen.getByRole('button', { name: 'SEND ENQUIRY' }).closest('form');
+
+  expect(form.checkValidity()).toBe(false);
+  expect(screen.getByLabelText('Your name')).toBeRequired();
+  expect(screen.getByLabelText('Email address')).toBeRequired();
+  expect(http.post).not.toHaveBeenCalled();
+});
+
+test('shows an API error instead of a false enquiry success', async () => {
+  http.post.mockRejectedValue(new Error('Please try again later.'));
+  renderPage('/products/1');
+  await screen.findByRole('heading', { name: 'Product 01', level: 1 });
+  fireEvent.click(screen.getByRole('button', { name: 'ENQUIRE ABOUT THIS PRODUCT' }));
+  fireEvent.submit(screen.getByRole('button', { name: 'SEND ENQUIRY' }).closest('form'));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Please try again later.');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'SEND ENQUIRY' })).not.toBeDisabled());
+  expect(screen.queryByText(/Your enquiry for Product 01 has been sent/)).not.toBeInTheDocument();
 });

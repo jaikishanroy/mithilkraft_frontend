@@ -1,38 +1,37 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { fetchProductById } from '../services/productsService';
-import { formatPrice, parseListValue } from '../utils/catalog';
+import ProductCard from '../components/ProductCard';
+import ProductEnquiryModal from '../components/ProductEnquiryModal';
+import ProductImageGallery from '../components/ProductImageGallery';
+import ProductInformation from '../components/ProductInformation';
+import { fetchProductById, fetchProducts } from '../services/productsService';
+import { getCraftAttributes, getProductAttributes } from '../utils/productAttributes';
 import './ProductPage.css';
-
-const getProductImages = (product) => {
-  const gallery = (product.images || [])
-    .filter((image) => image.status !== false)
-    .map((image) => image.large || image.original || image.thumbnail)
-    .filter(Boolean);
-
-  return [...new Set([product.featured_image, product.cat_image, ...gallery].filter(Boolean))];
-};
 
 export default function ProductPage() {
   const { productId } = useParams();
   const [product, setProduct] = useState(null);
-  const [selectedImage, setSelectedImage] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [relatedProducts, setRelatedProducts] = useState([]);
+  const [relatedLoading, setRelatedLoading] = useState(false);
+  const [relatedError, setRelatedError] = useState('');
+  const [relatedRetry, setRelatedRetry] = useState(0);
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
+    setProduct(null);
+    setRelatedProducts([]);
+    setEnquiryOpen(false);
 
     fetchProductById(productId)
       .then((response) => {
-        if (active) {
-          setProduct(response);
-          setSelectedImage(getProductImages(response)[0] || '');
-        }
+        if (active) setProduct(response);
       })
       .catch((requestError) => {
         if (active) {
@@ -41,9 +40,7 @@ export default function ProductPage() {
         }
       })
       .finally(() => {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       });
 
     return () => {
@@ -51,17 +48,47 @@ export default function ProductPage() {
     };
   }, [productId]);
 
-  const images = useMemo(() => (product ? getProductImages(product) : []), [product]);
-  const details = product
-    ? [
-        ['Material', product.material],
-        ['Weight', product.weight],
-        ['Chain length', product.chain_length],
-        ['Color', parseListValue(product.colors).join(', ')],
-        ['Sizes', parseListValue(product.sizes).join(', ')],
-        ['SKU', product.sku],
-      ].filter(([, value]) => value)
-    : [];
+  useEffect(() => {
+    if (!product) return undefined;
+    let active = true;
+    setRelatedLoading(true);
+    setRelatedError('');
+
+    fetchProducts()
+      .then((products) => {
+        if (!active) return;
+        const related = products
+          .filter(
+            (item) =>
+              item.status !== false &&
+              String(item.id) !== String(product.id) &&
+              item.category_id != null &&
+              String(item.category_id) === String(product.category_id)
+          )
+          .slice(0, 4);
+        setRelatedProducts(related);
+      })
+      .catch((requestError) => {
+        if (active) {
+          setRelatedProducts([]);
+          setRelatedError(requestError.message || 'Related pieces could not be loaded.');
+        }
+      })
+      .finally(() => {
+        if (active) setRelatedLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [product, relatedRetry]);
+
+  const attributes = useMemo(
+    () => (product ? getProductAttributes(product) : []),
+    [product]
+  );
+  const craftAttributes = useMemo(() => getCraftAttributes(attributes), [attributes]);
+  const closeEnquiry = useCallback(() => setEnquiryOpen(false), []);
 
   let content;
   if (loading) {
@@ -90,56 +117,73 @@ export default function ProductPage() {
           <span aria-hidden="true">/</span>
           <span aria-current="page">{product.name}</span>
         </nav>
-        <div className="pdp-grid">
-          <div className="pdp-gallery">
-            <div className="pdp-main-image">
-              {selectedImage ? (
-                <img src={selectedImage} alt={product.name} />
-              ) : (
-                <span>Image unavailable</span>
-              )}
-            </div>
-            {images.length > 1 && (
-              <div className="pdp-thumbnails" aria-label="Product images">
-                {images.map((image, index) => (
-                  <button
-                    type="button"
-                    key={image}
-                    className={selectedImage === image ? 'is-selected' : ''}
-                    aria-label={`View product image ${index + 1}`}
-                    aria-pressed={selectedImage === image}
-                    onClick={() => setSelectedImage(image)}
-                  >
-                    <img src={image} alt="" />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
 
-          <div className="pdp-content">
-            <p className="text-label">{product.category_name || 'Handcrafted'}</p>
-            {product.is_new_arrival && <span className="pdp-badge">New Arrival</span>}
-            <h1 className="heading-display">{product.name}</h1>
-            <p className="pdp-price">{formatPrice(product.price)}</p>
-            {product.description && <p className="text-body pdp-description">{product.description}</p>}
+        <div className="pdp-product-layout">
+          <ProductImageGallery product={product} />
+          <ProductInformation
+            product={product}
+            attributes={attributes}
+            onEnquire={() => setEnquiryOpen(true)}
+          />
+        </div>
 
-            {details.length > 0 && (
-              <dl className="pdp-details">
-                {details.map(([label, value]) => (
-                  <div className="pdp-detail-row" key={label}>
+        <div className="pdp-secondary-content">
+          {product.description && (
+            <section className="pdp-content-section" aria-labelledby="pdp-description-title">
+              <h2 id="pdp-description-title">Product description</h2>
+              <p className="pdp-description-copy">{product.description}</p>
+            </section>
+          )}
+
+          {attributes.length > 0 && (
+            <section className="pdp-content-section" aria-labelledby="pdp-specifications-title">
+              <h2 id="pdp-specifications-title">Specifications</h2>
+              <dl className="pdp-specifications">
+                {attributes.map(({ label, value }) => (
+                  <div className="pdp-specification" key={label}>
                     <dt>{label}</dt>
                     <dd>{value}</dd>
                   </div>
                 ))}
               </dl>
-            )}
+            </section>
+          )}
 
-            <div className="pdp-actions">
-              <Link to="/contact" className="btn-primary">Ask about this piece</Link>
-              <Link to="/collections" className="pdp-continue-link">Continue exploring</Link>
-            </div>
-          </div>
+          {craftAttributes.length > 0 && (
+            <section className="pdp-content-section" aria-labelledby="pdp-craft-title">
+              <h2 id="pdp-craft-title">Craftsmanship &amp; artwork</h2>
+              <div className="pdp-craft-details">
+                {craftAttributes.map(({ label, value }) => (
+                  <div className="pdp-craft-detail" key={label}>
+                    <h3>{label}</h3>
+                    <p>{value}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="pdp-related-section" aria-labelledby="pdp-related-title">
+            <h2 id="pdp-related-title">Related handcrafted pieces</h2>
+            {relatedLoading ? (
+              <p className="pdp-related-message" aria-live="polite">Finding similar pieces…</p>
+            ) : relatedError ? (
+              <div className="pdp-related-message" role="status">
+                <p>{relatedError}</p>
+                <button type="button" className="pdp-related-retry" onClick={() => setRelatedRetry((count) => count + 1)}>
+                  Try again
+                </button>
+              </div>
+            ) : relatedProducts.length ? (
+              <div className="pdp-related-grid">
+                {relatedProducts.map((item) => (
+                  <ProductCard key={item.id} product={item} categoryName={item.category_name} />
+                ))}
+              </div>
+            ) : (
+              <p className="pdp-related-message">No related pieces are available right now.</p>
+            )}
+          </section>
         </div>
       </section>
     );
@@ -152,6 +196,9 @@ export default function ProductPage() {
         <div className="container">{content}</div>
       </main>
       <Footer />
+      {enquiryOpen && product && (
+        <ProductEnquiryModal product={product} onClose={closeEnquiry} />
+      )}
     </div>
   );
 }

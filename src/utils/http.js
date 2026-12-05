@@ -41,7 +41,14 @@ async function request(endpoint, { method = 'GET', body, headers, params, includ
 
     return response.data;
   } catch (error) {
-    const message = error?.response?.data?.message || error?.message || 'Request failed';
+    const responseData = error?.response?.data;
+    const detail = responseData?.detail;
+    const validationMessage = Array.isArray(detail)
+      ? detail.map((issue) => issue?.msg).filter(Boolean).join('; ')
+      : typeof detail === 'string'
+        ? detail
+        : '';
+    const message = responseData?.message || validationMessage || error?.message || 'Request failed';
     throw new Error(message);
   }
 }
