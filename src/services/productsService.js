@@ -1,38 +1,46 @@
 import { http } from '../utils/http';
-import { products as fallbackProducts } from '../data/products';
 
-const normalizeProductsResponse = (payload) => {
+const normalizeListResponse = (payload, resourceName) => {
   if (Array.isArray(payload)) {
     return payload;
   }
 
-  if (payload && Array.isArray(payload.data)) {
-    return payload.data;
-  }
-
-  if (payload && Array.isArray(payload.products)) {
-    return payload.products;
-  }
-
-  if (payload && Array.isArray(payload.items)) {
+  if (Array.isArray(payload?.items)) {
     return payload.items;
   }
 
-  return fallbackProducts;
+  if (Array.isArray(payload?.data)) {
+    return payload.data;
+  }
+
+  if (Array.isArray(payload?.products)) {
+    return payload.products;
+  }
+
+  throw new Error(`Unexpected ${resourceName} response`);
 };
 
-export const fetchProducts = async (params = {}) => {
-  try {
-    const response = await http.get('/products', { params });
-    return normalizeProductsResponse(response);
-  } catch (error) {
-    try {
-      const response = await http.get('/prodcuts', { params });
-      return normalizeProductsResponse(response);
-    } catch (fallbackError) {
-      return fallbackProducts;
-    }
+export const fetchProducts = async () => {
+  const response = await http.get('/products');
+  return normalizeListResponse(response, 'products');
+};
+
+export const fetchProductsByCategory = async (slug) => {
+  const response = await http.get(`/cat/${encodeURIComponent(slug)}`);
+  return normalizeListResponse(response, 'category products');
+};
+
+export const fetchCategories = async () => {
+  const response = await http.get('/all_cat');
+  return normalizeListResponse(response, 'categories');
+};
+
+export const fetchProductById = async (productId) => {
+  const product = await http.get(`/get_product/${encodeURIComponent(productId)}`);
+  if (!product || typeof product !== 'object' || Array.isArray(product)) {
+    throw new Error('Unexpected product response');
   }
+  return product;
 };
 
 export default fetchProducts;
